@@ -1,6 +1,7 @@
 ---
 name: project-setup
 description: "Prepare or refresh concise repository instructions and task continuity. Use when explicitly invoked to onboard a repository or a named area; ordinary development does not require rerunning setup."
+disable-model-invocation: true
 ---
 
 # Evo Project Setup
@@ -23,6 +24,8 @@ Distinguish observed implementation, explicit accepted decisions, and historical
 ## Create or improve the applicable AGENTS.md
 
 Reuse the existing instruction structure. Create a root AGENTS.md when repository-wide guidance is needed; for a scoped area, use or update the nearest applicable file and avoid unrelated areas. Preserve intentional overrides and routing to existing guidance.
+
+For Claude Code, ensure the shared AGENTS.md will actually load in future sessions. Older versions and some instruction settings require CLAUDE.md. When needed, add a minimal relative `@AGENTS.md` import in the corresponding CLAUDE.md, preserving its useful existing content and avoiding duplicate imports. Prefer native AGENTS.md loading when verified for this session's client and settings. Do not duplicate the shared rules or change global Claude settings to force loading.
 
 Include only information that materially helps future work:
 

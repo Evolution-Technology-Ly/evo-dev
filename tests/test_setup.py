@@ -27,10 +27,14 @@ class InstallerChecks:
         self.skill = self.user / '.agents/skills/project-setup'
         self.environment = os.environ.copy()
         self.environment.pop('CODEX_HOME', None)
+        self.environment.pop('CLAUDE_CONFIG_DIR', None)
 
-    def run_setup(self, expected=0, profile_only=False):
+    def run_setup(self, expected=0, profile_only=False, client=None):
+        options = ([self.profile_only_option] if profile_only else [])
+        if client:
+            options += [self.client_option, client]
         result = subprocess.run(
-            self.command + [str(self.user)] + ([self.profile_only_option] if profile_only else []), cwd=self.temporary.name,
+            self.command + [str(self.user)] + options, cwd=self.temporary.name,
             env=self.environment, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
@@ -98,6 +102,37 @@ class InstallerChecks:
         self.run_setup(expected=1, profile_only=True)
         self.assertEqual(before, snapshot(self.user))
 
+    def test_claude_installs_only_its_profile_and_preserves_codex_configuration(self):
+        self.write(self.codex / 'AGENTS.md', 'Existing Codex preferences')
+        self.write(self.codex / 'AGENTS.override.md', 'Existing Codex override')
+        self.write(self.codex / 'config.toml', 'Existing Codex settings')
+        self.write(self.user / '.claude/settings.json', '{"existing":true}')
+        before = snapshot(self.user)
+        self.run_setup(client='claude')
+        for path, digest in before.items():
+            self.assertEqual(snapshot(self.user)[path], digest)
+        self.assertEqual((self.user / '.claude/CLAUDE.md').read_bytes(), (ROOT / 'profile/AGENTS.md').read_bytes())
+        self.assertFalse((self.user / '.agents').exists())
+        installed = snapshot(self.user)
+        self.run_setup(client='claude')
+        self.assertEqual(installed, snapshot(self.user))
+
+    def test_claude_preserves_existing_preferences(self):
+        self.write(self.user / '.claude/CLAUDE.md', 'Existing Claude preferences')
+        before = snapshot(self.user)
+        self.run_setup(expected=1, client='claude')
+        self.assertEqual(before, snapshot(self.user))
+        self.assertFalse(self.codex.exists())
+
+    def test_claude_config_directory_overrides_default_and_ignores_codex_home(self):
+        target = Path(self.temporary.name) / 'custom Claude config'
+        self.environment['CLAUDE_CONFIG_DIR'] = str(target)
+        self.environment['CODEX_HOME'] = str(Path(self.temporary.name) / 'separate Codex config')
+        self.run_setup(client='claude')
+        self.assertEqual((target / 'CLAUDE.md').read_bytes(), (ROOT / 'profile/AGENTS.md').read_bytes())
+        self.assertFalse((self.user / '.claude').exists())
+        self.assertFalse(Path(self.environment['CODEX_HOME']).exists())
+
     def test_alternate_skill_installation_prevents_duplicate(self):
         self.write(self.codex / 'skills/project-setup/SKILL.md', 'Legacy installation')
         self.run_setup(expected=1)
@@ -141,6 +176,7 @@ class InstallerChecks:
 class ShellInstallerTests(InstallerChecks, unittest.TestCase):
     command = ['sh', str(ROOT / 'setup.sh'), '--user-directory']
     profile_only_option = '--profile-only'
+    client_option = '--client'
 
 
 @unittest.skipUnless(shutil.which('pwsh') or shutil.which('powershell'), 'PowerShell unavailable')
@@ -148,6 +184,7 @@ class PowerShellInstallerTests(InstallerChecks, unittest.TestCase):
     command = [shutil.which('pwsh') or shutil.which('powershell') or 'pwsh',
                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'setup.ps1'), '-UserDirectory']
     profile_only_option = '-ProfileOnly'
+    client_option = '-Client'
 
 
 if __name__ == '__main__':

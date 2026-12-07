@@ -1,0 +1,10 @@
+{
+  "name": "evo-dev",
+  "version": "0.2.0",
+  "description": "Evolution Technology development preferences and explicit repository onboarding.",
+  "author": {
+    "name": "Evolution Technology",
+    "url": "https://github.com/Evolution-Technology-Ly"
+  },
+  "repository": "https://github.com/Evolution-Technology-Ly/evo-dev"
+}

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "evo-dev",
-  "version": "0.1.0",
-  "description": "Evolution Technology development preferences and explicit repository onboarding for Codex.",
+  "version": "0.2.0",
+  "description": "Evolution Technology development preferences and explicit repository onboarding.",
   "author": {
     "name": "Evolution Technology",
     "url": "https://github.com/Evolution-Technology-Ly"

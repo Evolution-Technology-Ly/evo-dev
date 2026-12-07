@@ -1,11 +1,19 @@
 # Compatible with Windows PowerShell 5.1 and PowerShell 7.
-param([string]$UserDirectory = $HOME, [switch]$ProfileOnly)
+param([string]$UserDirectory = $HOME, [switch]$ProfileOnly,
+      [ValidateSet('codex', 'claude')][string]$Client = 'codex')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 if ([string]::IsNullOrWhiteSpace($UserDirectory)) { throw 'A user directory is required.' }
 $evoRoot = $PSScriptRoot
 $evoCodexDirectory = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserDirectory '.codex' }
+$evoProfileDirectory = $evoCodexDirectory
+$evoProfileName = 'AGENTS.md'
+if ($Client -eq 'claude') {
+    $evoProfileDirectory = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $UserDirectory '.claude' }
+    $evoProfileName = 'CLAUDE.md'
+    $ProfileOnly = $true
+}
 $evoSkillDirectory = Join-Path $UserDirectory '.agents/skills/project-setup'
 $script:evoStatus = 0
 
@@ -62,7 +70,7 @@ foreach ($evoRequired in $evoRequiredFiles) {
         throw "Missing package file: $evoRequired"
     }
 }
-Install-Missing (Join-Path $evoRoot 'profile/AGENTS.md') (Join-Path $evoCodexDirectory 'AGENTS.md')
+Install-Missing (Join-Path $evoRoot 'profile/AGENTS.md') (Join-Path $evoProfileDirectory $evoProfileName)
 if (-not $ProfileOnly) {
     $evoAlternate = Join-Path $evoCodexDirectory 'skills/project-setup'
     if ($null -ne (Get-Item -LiteralPath $evoAlternate -Force -ErrorAction SilentlyContinue)) {
@@ -72,11 +80,11 @@ if (-not $ProfileOnly) {
     }
 }
 $evoOverride = Join-Path $evoCodexDirectory 'AGENTS.override.md'
-if ($null -ne (Get-Item -LiteralPath $evoOverride -Force -ErrorAction SilentlyContinue)) {
+if ($Client -eq 'codex' -and $null -ne (Get-Item -LiteralPath $evoOverride -Force -ErrorAction SilentlyContinue)) {
     Report-Conflict "$evoOverride exists; review whether it overrides the installed preferences"
 }
 if ($script:evoStatus -eq 0) {
-    Write-Output 'evo-dev is ready. Open a new Codex chat and invoke $project-setup.'
+    Write-Output 'evo-dev is ready. Open a new chat in your client and invoke its project-setup skill.'
 } else {
     Write-Output 'Resolve REVIEW items manually and rerun setup. Missing items may have been installed; no existing files were replaced.'
 }

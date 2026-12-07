@@ -5,9 +5,20 @@ set -eu
 evo_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 evo_user_directory=${HOME:?HOME must identify your user directory}
 evo_profile_only=false
+evo_client=codex
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --profile-only) evo_profile_only=true; shift ;;
+        --client)
+            if [ "$#" -lt 2 ]; then
+                printf '%s\n' '--client requires codex or claude' >&2
+                exit 1
+            fi
+            case "$2" in
+                codex|claude) evo_client=$2 ;;
+                *) printf '%s\n' '--client requires codex or claude' >&2; exit 1 ;;
+            esac
+            shift 2 ;;
         --user-directory)
             if [ "$#" -lt 2 ] || [ -z "$2" ]; then
                 printf '%s\n' '--user-directory requires a path' >&2
@@ -15,11 +26,18 @@ while [ "$#" -gt 0 ]; do
             fi
             evo_user_directory=$2; shift 2 ;;
         *)
-            printf '%s\n' 'Usage: sh setup.sh [--profile-only] [--user-directory PATH]' >&2
+            printf '%s\n' 'Usage: sh setup.sh [--client codex|claude] [--profile-only] [--user-directory PATH]' >&2
             exit 1 ;;
     esac
 done
 evo_codex_directory=${CODEX_HOME:-"$evo_user_directory/.codex"}
+evo_profile_directory=$evo_codex_directory
+evo_profile_name=AGENTS.md
+if [ "$evo_client" = claude ]; then
+    evo_profile_directory=${CLAUDE_CONFIG_DIR:-"$evo_user_directory/.claude"}
+    evo_profile_name=CLAUDE.md
+    evo_profile_only=true
+fi
 evo_skill_directory="$evo_user_directory/.agents/skills/project-setup"
 evo_status=0
 
@@ -60,7 +78,7 @@ if [ "$evo_profile_only" = false ]; then
     test -f "$evo_root/skills/project-setup/agents/openai.yaml"
 fi
 
-install_missing "$evo_root/profile/AGENTS.md" "$evo_codex_directory/AGENTS.md"
+install_missing "$evo_root/profile/AGENTS.md" "$evo_profile_directory/$evo_profile_name"
 if [ "$evo_profile_only" = false ]; then
     if [ -e "$evo_codex_directory/skills/project-setup" ] || [ -L "$evo_codex_directory/skills/project-setup" ]; then
         conflict "$evo_codex_directory/skills/project-setup already exists; review this alternate installation before adding another"
@@ -68,12 +86,14 @@ if [ "$evo_profile_only" = false ]; then
         install_missing "$evo_root/skills/project-setup" "$evo_skill_directory"
     fi
 fi
-if [ -e "$evo_codex_directory/AGENTS.override.md" ] || [ -L "$evo_codex_directory/AGENTS.override.md" ]; then
-    conflict "$evo_codex_directory/AGENTS.override.md exists; review whether it overrides the installed preferences"
+if [ "$evo_client" = codex ]; then
+    if [ -e "$evo_codex_directory/AGENTS.override.md" ] || [ -L "$evo_codex_directory/AGENTS.override.md" ]; then
+        conflict "$evo_codex_directory/AGENTS.override.md exists; review whether it overrides the installed preferences"
+    fi
 fi
 
 if [ "$evo_status" -eq 0 ]; then
-    printf '%s\n' 'evo-dev is ready. Open a new Codex chat and invoke $project-setup.'
+    printf '%s\n' 'evo-dev is ready. Open a new chat in your client and invoke its project-setup skill.'
 else
     printf '%s\n' 'Resolve REVIEW items manually and rerun setup. Missing items may have been installed; no existing files were replaced.'
 fi

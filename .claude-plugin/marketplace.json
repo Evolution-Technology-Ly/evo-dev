@@ -1,0 +1,14 @@
+{
+  "name": "evo-dev",
+  "description": "Evolution Technology development preferences and repository onboarding.",
+  "owner": {
+    "name": "Evolution Technology"
+  },
+  "plugins": [
+    {
+      "name": "evo-dev",
+      "source": "./",
+      "description": "Personal development preferences and explicit repository onboarding."
+    }
+  ]
+}
